@@ -1,0 +1,8 @@
+import { correctEntry, getEntry } from "@/lib/correctEntry";
+type Context = { params: Promise<{ sourceRef: string }> };
+export async function GET(req: Request, { params }: Context) {
+  return getEntry(req, (await params).sourceRef);
+}
+export async function PUT(req: Request, { params }: Context) {
+  return correctEntry(req, (await params).sourceRef);
+}

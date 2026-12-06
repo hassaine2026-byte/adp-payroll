@@ -23,6 +23,7 @@ export default async function ImportsPage() {
               <div className="flex flex-wrap gap-3 text-sm">
                 <span className="font-semibold">{new Date(imp.receivedAt).toLocaleString()}</span>
                 <span>Batch {imp.batchId}</span>
+                {imp.operation === "correction" && <span className="font-semibold">Correction</span>}
                 <span>{imp.lines} lines</span>
                 <span className="text-green-700">{imp.accepted} accepted</span>
                 <span className={imp.rejected > 0 ? "text-red-700" : ""}>{imp.rejected} rejected</span>

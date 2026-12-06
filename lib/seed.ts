@@ -30,11 +30,13 @@ export type TimeEntry = {
   paycode: string;
   hours: number;
   batchId: string;
+  corrections?: { correctedAt: string; before: Record<string, unknown>; after: Record<string, unknown> }[];
 };
 
 export type ImportResult = { sourceRef: string; status: number; error?: string };
 
 export type ImportRecord = {
+  operation?: "correction";
   id: string;
   receivedAt: string;
   batchId: string;

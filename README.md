@@ -198,3 +198,22 @@ uses memory unless an explicit Blob read/write token is provided.
 Table files use whole-table replacement. This practice project expects one
 sync run at a time; concurrent writers need database transactions or ETag
 conflict handling before this is used for production payroll.
+
+## Corrections after approval
+
+`GET /payroll/v1/time-entries/:sourceRef` reads the current imported line and
+its batch. `PUT` on the same route replaces the existing line in place. It
+requires `{ batch: { payPeriodStart, payPeriodEnd }, entry, expected }`, where
+`expected` is the entry returned by GET. Authentication is the same bearer
+token or browser session as other payroll endpoints. Both routes also have
+`/api/payroll/v1/time-entries/:sourceRef` aliases.
+
+Corrections require an open original batch, valid employee/paycode/date/hours,
+and a matching previous value. Closed batches, moving to another batch, stale
+previous values, and identical PUTs return 409. POST still returns 409 for every
+existing sourceRef and never adds a second payable line. A successful correction
+returns 200, resets affected payroll approvals, records before/after content in
+the entry's `corrections` history, and appears as a correction in the import log.
+
+Sequential delivery is required by this practice app's whole-table Blob store;
+concurrent payroll writers require transactional storage before real use.
