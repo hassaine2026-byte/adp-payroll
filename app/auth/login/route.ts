@@ -4,7 +4,9 @@ import { signToken } from "@/lib/auth";
 
 export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
-  if (body.username === "payroll" && body.password === "adp123") {
+  const username = typeof body.username === "string" ? body.username.trim() : "";
+  const password = typeof body.password === "string" ? body.password.trim() : "";
+  if (username === "payroll" && password === "adp123") {
     const { token, expiresIn } = signToken("payroll");
     return Response.json({ token, expiresIn, tokenType: "Bearer" });
   }

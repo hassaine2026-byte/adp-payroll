@@ -14,7 +14,7 @@ const BLOB_PREFIX = "adp-payroll/tables";
 
 // ---- In-memory fallback (no Blob token) ----
 
-const memoryTables = new Map<string, any[]>();
+const memoryTables = new Map<string, unknown[]>();
 let memorySeeded = false;
 let memorySeedPromise: Promise<void> | null = null;
 
@@ -43,7 +43,9 @@ async function ensureMemorySeeded(): Promise<void> {
 }
 
 // Read one table. Returns an empty array when the table does not exist yet.
-export async function readTable(name: string): Promise<any[]> {
+export async function readTable<T extends Record<string, unknown> = Record<string, unknown>>(
+  name: string
+): Promise<T[]> {
   if (useBlob) {
     const { list } = await import("@vercel/blob");
     const key = `${BLOB_PREFIX}/${name}.json`;
@@ -52,14 +54,14 @@ export async function readTable(name: string): Promise<any[]> {
     if (!hit) return [];
     const res = await fetch(hit.url);
     if (!res.ok) return [];
-    return (await res.json()) as any[];
+    return (await res.json()) as T[];
   }
   await ensureMemorySeeded();
-  return deepCopy(memoryTables.get(name) ?? []);
+  return deepCopy(memoryTables.get(name) ?? []) as T[];
 }
 
 // Save one table (overwrites the whole table).
-export async function writeTable(name: string, rows: any[]): Promise<void> {
+export async function writeTable(name: string, rows: unknown[]): Promise<void> {
   if (useBlob) {
     const { put } = await import("@vercel/blob");
     await put(`${BLOB_PREFIX}/${name}.json`, JSON.stringify(rows, null, 2), {

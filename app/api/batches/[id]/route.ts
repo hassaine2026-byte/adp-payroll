@@ -4,12 +4,13 @@ import { readTable } from "@/lib/db";
 import { requireAuth, unauthorized } from "@/lib/auth";
 import { payTotals, type Batch, type Employee, type TimeEntry } from "@/lib/seed";
 
-export async function GET(req: Request, { params }: { params: { id: string } }) {
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!requireAuth(req)) return unauthorized();
+  const { id } = await params;
   const batches = (await readTable("batches")) as Batch[];
-  const batch = batches.find((b) => b.id === params.id);
+  const batch = batches.find((b) => b.id === id);
   if (!batch) {
-    return Response.json({ error: `Unknown batch: ${params.id}.` }, { status: 404 });
+    return Response.json({ error: `Unknown batch: ${id}.` }, { status: 404 });
   }
   const entries = ((await readTable("timeEntries")) as TimeEntry[]).filter(
     (e) => e.batchId === batch.id

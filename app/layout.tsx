@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import AuthControl from "@/components/AuthControl";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -26,9 +27,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               ADP Payroll
             </Link>
             <span className="text-sm text-white/80">Workforce Now style time-to-payroll</span>
-            <Link href="/login" className="ml-auto rounded bg-white/15 px-3 py-1 text-sm hover:bg-white/25">
-              Sign in
-            </Link>
+            <AuthControl />
           </div>
           <nav className="bg-adp-darkred">
             <div className="mx-auto flex max-w-6xl flex-wrap gap-1 px-4 py-1">
