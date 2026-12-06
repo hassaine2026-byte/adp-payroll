@@ -39,7 +39,11 @@ function Row({
   const [msg, setMsg] = useState("");
   const [saving, setSaving] = useState(false);
 
-  // Live preview of hours from the edited punches.
+  const edited = start !== (entry.startTime ?? "") || end !== (entry.endTime ?? "")
+    || meal !== String(entry.mealHours) || paycode !== entry.paycode;
+
+  // Imported hours are authoritative until payroll edits the row. Then show
+  // the same punch calculation that Save will apply.
   const preview = (() => {
     const toMin = (t: string) => {
       const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(t);
@@ -73,12 +77,10 @@ function Row({
     onSaved();
   }
 
-  const flag =
-    preview !== null && preview !== entry.hours
-      ? "Edited"
-      : preview !== null && (preview <= 0 || preview > 24)
-        ? "Invalid hours"
-        : "";
+  const flag = edited
+    ? preview === null || preview <= 0 || preview > 24 ? "Invalid hours" : "Edited"
+    : "";
+  const displayedHours = edited ? preview ?? entry.hours : entry.hours;
 
   return (
     <tr className="border-t">
@@ -99,10 +101,10 @@ function Row({
           ))}
         </select>
       </td>
-      <td className="px-3 py-2">{preview ?? entry.hours}</td>
+      <td className="px-3 py-2">{displayedHours}</td>
       <td className="px-3 py-2 text-sm text-amber-700">{flag}</td>
       <td className="px-3 py-2">
-        <button onClick={save} disabled={saving} className="rounded bg-adp-red px-2 py-1 text-xs font-semibold text-white disabled:opacity-50">
+        <button onClick={save} disabled={saving || !edited || preview === null || preview <= 0 || preview > 24} className="rounded bg-adp-red px-2 py-1 text-xs font-semibold text-white disabled:opacity-50">
           Save
         </button>
         {msg && <span className="ml-2 text-xs text-gray-600">{msg}</span>}
@@ -185,7 +187,7 @@ export default function TimecardGrid({
             </thead>
             <tbody>
               {entries.map((e) => (
-                <Row key={e.sourceRef} entry={e} paycodes={paycodes} onSaved={() => router.refresh()} />
+                <Row key={JSON.stringify([e.sourceRef, e.startTime, e.endTime, e.mealHours, e.paycode, e.hours])} entry={e} paycodes={paycodes} onSaved={() => router.refresh()} />
               ))}
             </tbody>
           </table>
