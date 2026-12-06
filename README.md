@@ -180,3 +180,21 @@ lib/auth.ts           API bearer tokens and persistent browser sessions
 lib/hours.ts          Hours rule and time parsing
 deploy.sh             Deploy script (run after the Vercel project exists)
 ```
+
+## Production storage configuration
+
+This project uses its own private Vercel Blob store: **deltek-adp-data (dedicated exclusively to ADP)**. Do not connect
+other application projects to this store. Each app also prefixes its table
+paths with `adp-payroll/tables/` as a second isolation boundary.
+
+Vercel deployments always use persistent storage with the connected store's
+`BLOB_deltek-adp-data (dedicated exclusively to ADP)_ID` and OIDC identity (or an explicit `BLOB_READ_WRITE_TOKEN`).
+Storage failures are reported instead of falling back to an empty memory store.
+Private SDK reads bypass the cache; saves explicitly overwrite the table file.
+Defaults are returned only for missing tables and never written during reads,
+so a new server instance cannot overwrite a concurrent save. Local development
+uses memory unless an explicit Blob read/write token is provided.
+
+Table files use whole-table replacement. This practice project expects one
+sync run at a time; concurrent writers need database transactions or ETag
+conflict handling before this is used for production payroll.
