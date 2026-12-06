@@ -188,7 +188,7 @@ other application projects to this store. Each app also prefixes its table
 paths with `adp-payroll/tables/` as a second isolation boundary.
 
 Vercel deployments always use persistent storage with the connected store's
-`BLOB_deltek-adp-data (dedicated exclusively to ADP)_ID` and OIDC identity (or an explicit `BLOB_READ_WRITE_TOKEN`).
+`BLOB_STORE_ID` and OIDC identity (or an explicit `BLOB_READ_WRITE_TOKEN`).
 Storage failures are reported instead of falling back to an empty memory store.
 Private SDK reads bypass the cache; saves explicitly overwrite the table file.
 Defaults are returned only for missing tables and never written during reads,
