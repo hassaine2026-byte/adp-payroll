@@ -182,6 +182,11 @@ export async function executeImport(
           continue;
         }
         const next = toEntry(raw, existing.batchId);
+        // A change replaces the line, but fields the payload does not mention
+        // stay as they were (same as the PUT correction). Otherwise correcting
+        // only the hours would silently wipe the department and cost center.
+        if (typeof raw.department !== "string") next.department = existing.department ?? null;
+        if (typeof raw.costCenter !== "string") next.costCenter = existing.costCenter ?? null;
         if (sameEntry(existing, next)) {
           results.push({ sourceRef, status: 409, code: "duplicate", error: `Line ${sourceRef} is already imported with the same content. No hours were added.` });
           continue;
