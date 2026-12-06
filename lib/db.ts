@@ -23,14 +23,33 @@ export async function readTable<T extends Record<string, unknown> = Record<strin
     if (result && result.statusCode === 200) {
       const rows: unknown = await new Response(result.stream).json();
       if (!Array.isArray(rows)) throw new Error(`Invalid persisted table: ${name}`);
-      return rows as T[];
+      return withEmployeeIds(name, rows as T[]);
     }
   } else if (memory.has(name)) {
-    return copy(memory.get(name)) as T[];
+    return withEmployeeIds(name, copy(memory.get(name)) as T[]);
   }
   // Defaults apply only to a table that has never been saved. Reading does not
   // write defaults: an initializing instance must not overwrite a concurrent save.
-  return copy((await defaults())[name] ?? []) as T[];
+  return withEmployeeIds(name, copy((await defaults())[name] ?? []) as T[]);
+}
+
+// Backfill for employee rows saved before workAssignmentId/positionId existed:
+// derive them from the associate ID (A-1001 -> WA-1001 / PF-1001), the same
+// convention the seed uses. Without this, the import's workAssignmentId check
+// silently skips when the stored employee has no ID yet, because the seed only
+// applies to a table that has never been saved. Read-time only; nothing is
+// written back, so concurrent instances cannot race.
+function withEmployeeIds<T extends Record<string, unknown>>(name: string, rows: T[]): T[] {
+  if (name !== "employees") return rows;
+  return rows.map((r) => {
+    const num = String(r.associateId ?? "").replace(/^A-/, "");
+    if (!num) return r;
+    return {
+      ...r,
+      workAssignmentId: (r.workAssignmentId as string) || `WA-${num}`,
+      positionId: (r.positionId as string) || `PF-${num}`,
+    };
+  });
 }
 
 export async function writeTable(name: string, rows: unknown[]): Promise<void> {
