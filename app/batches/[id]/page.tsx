@@ -7,9 +7,10 @@ import { payTotals, type Batch, type Employee, type TimeEntry } from "@/lib/seed
 
 export const dynamic = "force-dynamic";
 
-export default async function BatchDetailPage({ params }: { params: { id: string } }) {
+export default async function BatchDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   const batches = (await readTable("batches")) as Batch[];
-  const batch = batches.find((b) => b.id === params.id);
+  const batch = batches.find((b) => b.id === id);
   if (!batch) notFound();
   const entries = ((await readTable("timeEntries")) as TimeEntry[])
     .filter((e) => e.batchId === batch.id)
