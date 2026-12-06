@@ -51,7 +51,7 @@ export default async function BatchDetailPage({ params }: { params: Promise<{ id
 
       {entries.length === 0 ? (
         <p className="mt-4 rounded bg-white p-4 text-sm text-gray-600 shadow-sm">
-          This batch has no lines yet. Lines arrive through POST /payroll/v1/time-entries.
+          {batch.status === "closed" ? "This closed batch has no time entries." : "This batch has no lines yet. Lines arrive through the payroll import API."}
         </p>
       ) : (
         <div className="mt-4 overflow-x-auto rounded bg-white shadow-sm">
