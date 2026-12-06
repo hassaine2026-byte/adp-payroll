@@ -1,12 +1,12 @@
 // Sign in page. Issues a bearer token for the API (used by Postman and by
-// the in-app actions). Sample login: payroll / adp123.
+// the in-app actions).
 "use client";
 
 import { useState } from "react";
 
 export default function LoginPage() {
-  const [username, setUsername] = useState("payroll");
-  const [password, setPassword] = useState("adp123");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const [msg, setMsg] = useState("");
   const [token, setToken] = useState("");
 
@@ -34,7 +34,7 @@ export default function LoginPage() {
     <div className="mx-auto max-w-md rounded bg-white p-6 shadow-sm">
       <h1 className="text-xl font-bold">Sign in</h1>
       <p className="mt-1 text-sm text-gray-600">
-        Sample login for the payroll app. The token is stored in this browser and sent with API calls.
+        Sign in to use the payroll app. The token is stored in this browser and sent with API calls.
       </p>
       <form onSubmit={submit} className="mt-4 space-y-3">
         <label className="block text-sm">

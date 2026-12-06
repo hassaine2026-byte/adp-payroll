@@ -1,4 +1,4 @@
-// POST /auth/login — sample login. Username `payroll`, password `adp123`.
+// POST /auth/login — issues a bearer token for the API.
 // Returns a bearer token (1 hour) used by every other API route.
 import { signToken } from "@/lib/auth";
 

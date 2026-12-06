@@ -1,26 +1,45 @@
 // Data layer. All business code reads and writes through readTable / writeTable.
 // Two backends behind this one interface:
 //  - Blob backend when BLOB_READ_WRITE_TOKEN is set (used on Vercel).
-//  - Local JSON files under data/tables/ otherwise (local dev only).
+//  - In-memory store otherwise (module-level Map). The app keeps working
+//    without a Blob token, including on Vercel; the memory store lives for
+//    the life of this server instance and is seeded with the practice data
+//    from lib/seed.ts on first access, so the app always opens with the
+//    practice company, paycodes and batches.
 // A Postgres backend can be added later by adding one more backend here;
 // route handlers never touch Blob, files, or SQL directly.
-import fs from "node:fs";
-import path from "node:path";
 
 const useBlob = !!process.env.BLOB_READ_WRITE_TOKEN;
-const isVercel = process.env.VERCEL === "1";
-
-if (isVercel && !useBlob) {
-  throw new Error(
-    "BLOB_READ_WRITE_TOKEN is required on Vercel. Connect the Blob store to this project; the app will not silently fall back to local files."
-  );
-}
-
-const LOCAL_DIR = path.join(process.cwd(), "data", "tables");
 const BLOB_PREFIX = "adp-payroll/tables";
 
-function localPath(name: string) {
-  return path.join(LOCAL_DIR, `${name}.json`);
+// ---- In-memory fallback (no Blob token) ----
+
+const memoryTables = new Map<string, any[]>();
+let memorySeeded = false;
+let memorySeedPromise: Promise<void> | null = null;
+
+function deepCopy<T>(rows: T[]): T[] {
+  return JSON.parse(JSON.stringify(rows)) as T[];
+}
+
+// Seed the memory store from lib/seed.ts on first access. The seed data is
+// copied in directly (not through seedAll/writeTable) so seeding can never
+// recurse back into this function.
+async function ensureMemorySeeded(): Promise<void> {
+  if (memorySeeded) return;
+  if (memorySeedPromise) return memorySeedPromise;
+  memorySeedPromise = (async () => {
+    const s = await import("./seed");
+    memoryTables.set("employees", deepCopy(s.seedEmployees));
+    memoryTables.set("paycodes", deepCopy(s.seedPaycodes));
+    memoryTables.set("batches", deepCopy(s.seedBatches));
+    memoryTables.set("timeEntries", []);
+    memoryTables.set("imports", []);
+    memoryTables.set("approvals", []);
+    memoryTables.set("settings", [{ id: "main", outage: false }]);
+    memorySeeded = true;
+  })();
+  return memorySeedPromise;
 }
 
 // Read one table. Returns an empty array when the table does not exist yet.
@@ -35,9 +54,8 @@ export async function readTable(name: string): Promise<any[]> {
     if (!res.ok) return [];
     return (await res.json()) as any[];
   }
-  const file = localPath(name);
-  if (!fs.existsSync(file)) return [];
-  return JSON.parse(fs.readFileSync(file, "utf8"));
+  await ensureMemorySeeded();
+  return deepCopy(memoryTables.get(name) ?? []);
 }
 
 // Save one table (overwrites the whole table).
@@ -50,6 +68,6 @@ export async function writeTable(name: string, rows: any[]): Promise<void> {
     });
     return;
   }
-  fs.mkdirSync(LOCAL_DIR, { recursive: true });
-  fs.writeFileSync(localPath(name), JSON.stringify(rows, null, 2));
+  await ensureMemorySeeded();
+  memoryTables.set(name, deepCopy(rows));
 }
