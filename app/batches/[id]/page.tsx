@@ -1,5 +1,6 @@
 // One batch: every line and totals. Closed batches are read-only.
 import Link from "next/link";
+import CloseBatchButton from "@/components/CloseBatchButton";
 import { notFound } from "next/navigation";
 import { readTable } from "@/lib/db";
 import { money } from "@/lib/hours";
@@ -45,6 +46,8 @@ export default async function BatchDetailPage({ params }: { params: Promise<{ id
       <p className="mt-3 text-sm">
         <strong>{entries.length}</strong> lines · <strong>{totalHours}h</strong> · gross <strong>${money(gross)}</strong>
       </p>
+
+      {batch.status === "open" && <CloseBatchButton batchId={batch.id} />}
 
       {entries.length === 0 ? (
         <p className="mt-4 rounded bg-white p-4 text-sm text-gray-600 shadow-sm">

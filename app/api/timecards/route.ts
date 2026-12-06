@@ -6,7 +6,7 @@
 import { readTable, writeTable } from "@/lib/db";
 import { requireAuth, unauthorized } from "@/lib/auth";
 import { computeHours, parseTime } from "@/lib/hours";
-import { payTotals, type Approval, type Employee, type TimeEntry } from "@/lib/seed";
+import { payTotals, type Approval, type Batch, type Employee, type TimeEntry } from "@/lib/seed";
 
 export async function GET(req: Request) {
   if (!requireAuth(req)) return unauthorized();
@@ -51,6 +51,10 @@ export async function PUT(req: Request) {
   const entry = entries.find((e) => e.sourceRef === sourceRef);
   if (!entry) {
     return Response.json({ error: `Unknown time entry: ${sourceRef}.` }, { status: 404 });
+  }
+  const batch = (await readTable("batches") as Batch[]).find((b) => b.id === entry.batchId);
+  if (!batch || batch.status === "closed") {
+    return Response.json({ error: "A closed or missing batch cannot be edited." }, { status: 409 });
   }
   const nextStart = startTime !== undefined ? startTime : entry.startTime;
   const nextEnd = endTime !== undefined ? endTime : entry.endTime;

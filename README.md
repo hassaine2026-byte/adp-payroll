@@ -217,3 +217,13 @@ the entry's `corrections` history, and appears as a correction in the import log
 
 Sequential delivery is required by this practice app's whole-table Blob store;
 concurrent payroll writers require transactional storage before real use.
+
+## Closing a payroll batch
+
+Open a batch and choose **Close batch**, then confirm. A signed-in payroll user
+can also call `POST /api/batches/:id/close` with a bearer token. The action is
+idempotent. Closed batches reject new time imports, corrections, and timecard
+edits with HTTP 409. Existing lines remain visible. For practice, create a batch
+for a period with `POST /api/batches`, close it, then send an import for that
+period to see the closed-batch response. The storage layer uses whole-table
+writes, so batch closure and imports must be run sequentially in this demo.
