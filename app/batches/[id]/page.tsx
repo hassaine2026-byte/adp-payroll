@@ -62,6 +62,8 @@ export default async function BatchDetailPage({ params }: { params: Promise<{ id
                 <th className="px-3 py-2">Associate</th>
                 <th className="px-3 py-2">Name</th>
                 <th className="px-3 py-2">Paycode</th>
+                <th className="px-3 py-2">Department</th>
+                <th className="px-3 py-2">Cost center</th>
                 <th className="px-3 py-2">In</th>
                 <th className="px-3 py-2">Out</th>
                 <th className="px-3 py-2">Hours</th>
@@ -75,6 +77,8 @@ export default async function BatchDetailPage({ params }: { params: Promise<{ id
                   <td className="px-3 py-2">{e.associateId}</td>
                   <td className="px-3 py-2">{byId.get(e.associateId)?.name ?? ""}</td>
                   <td className="px-3 py-2">{e.paycode}</td>
+                  <td className="px-3 py-2">{e.department ?? "-"}</td>
+                  <td className="px-3 py-2">{e.costCenter ?? "-"}</td>
                   <td className="px-3 py-2">{e.startTime ?? "-"}</td>
                   <td className="px-3 py-2">{e.endTime ?? "-"}</td>
                   <td className="px-3 py-2">{e.hours}</td>

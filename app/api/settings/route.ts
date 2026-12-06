@@ -1,11 +1,20 @@
-// GET /api/settings — app settings (currently the outage switch).
-// POST /api/settings — update settings, e.g. { "outage": true }.
+// GET /api/settings — app settings (outage switch, bulk-import rate limit).
+// POST /api/settings — update settings, e.g. { "outage": true } or
+// { "rateLimitEnabled": true }.
 import { readTable, writeTable } from "@/lib/db";
 import { requireAuth, unauthorized } from "@/lib/auth";
+import type { Settings } from "@/lib/seed";
 
-async function getSettings() {
-  const rows = await readTable("settings");
-  return rows[0] ?? { id: "main", outage: false };
+async function getSettings(): Promise<Settings> {
+  const rows = (await readTable("settings")) as Settings[];
+  const row = rows[0] ?? ({} as Partial<Settings>);
+  // Older saved rows may predate the rate-limit fields; fill the defaults.
+  return {
+    id: row.id ?? "main",
+    outage: row.outage === true,
+    rateLimitEnabled: row.rateLimitEnabled === true,
+    lastBulkImportAt: row.lastBulkImportAt ?? null,
+  };
 }
 
 export async function GET(req: Request) {
@@ -19,6 +28,7 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
   const settings = await getSettings();
   if (typeof body.outage === "boolean") settings.outage = body.outage;
+  if (typeof body.rateLimitEnabled === "boolean") settings.rateLimitEnabled = body.rateLimitEnabled;
   await writeTable("settings", [settings]);
   return Response.json({ settings });
 }

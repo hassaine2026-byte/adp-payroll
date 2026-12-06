@@ -19,6 +19,8 @@ export type TimecardEntry = {
   paycode: string;
   hours: number;
   batchId: string;
+  department?: string | null;
+  costCenter?: string | null;
 };
 
 export type Totals = { reg: number; ot: number; pto: number; totalHours: number; gross: number };
@@ -102,6 +104,8 @@ function Row({
         </select>
       </td>
       <td className="px-3 py-2">{displayedHours}</td>
+      <td className="px-3 py-2">{entry.department ?? "-"}</td>
+      <td className="px-3 py-2">{entry.costCenter ?? "-"}</td>
       <td className="px-3 py-2 text-sm text-amber-700">{flag}</td>
       <td className="px-3 py-2">
         <button onClick={save} disabled={saving || !edited || preview === null || preview <= 0 || preview > 24} className="rounded bg-adp-red px-2 py-1 text-xs font-semibold text-white disabled:opacity-50">
@@ -181,6 +185,8 @@ export default function TimecardGrid({
                 <th className="px-3 py-2">Meal (h)</th>
                 <th className="px-3 py-2">Paycode</th>
                 <th className="px-3 py-2">Hours</th>
+                <th className="px-3 py-2">Department</th>
+                <th className="px-3 py-2">Cost center</th>
                 <th className="px-3 py-2">Flag</th>
                 <th className="px-3 py-2"></th>
               </tr>

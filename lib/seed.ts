@@ -8,6 +8,11 @@ export type Employee = {
   department: string;
   status: "Active" | "Inactive";
   payRate: number;
+  // Real ADP identifies a person by three IDs: the associate ID, the work
+  // assignment ID (one per job/position) and the position fulfillment ID.
+  // The import validates workAssignmentId when the sender supplies it.
+  workAssignmentId?: string;
+  positionId?: string;
 };
 
 export type Paycode = { code: string; name: string; multiplier: number };
@@ -30,13 +35,17 @@ export type TimeEntry = {
   paycode: string;
   hours: number;
   batchId: string;
+  // Labor allocation: where the hours are charged. Optional per line; when
+  // the sender omits them the line carries no allocation.
+  department?: string | null;
+  costCenter?: string | null;
   corrections?: { correctedAt: string; before: Record<string, unknown>; after: Record<string, unknown> }[];
 };
 
 export type ImportResult = { sourceRef: string; status: number; code?: string; error?: string };
 
 export type ImportRecord = {
-  operation?: "correction";
+  operation?: "correction" | "deletion";
   id: string;
   receivedAt: string;
   batchId: string;
@@ -46,14 +55,35 @@ export type ImportRecord = {
   results: ImportResult[];
 };
 
+// An async bulk import (Prefer: respond-async). The request is stored while
+// "processing"; the first status poll runs the import and stores the result.
+export type ImportJob = {
+  id: string;
+  status: "processing" | "completed";
+  receivedAt: string;
+  batch: { payPeriodStart: string; payPeriodEnd: string };
+  entries: Record<string, unknown>[];
+  result?: { httpStatus: number; payload: Record<string, unknown> };
+};
+
+// App settings row. rateLimitEnabled is the bulk-import throttle (off by
+// default); lastBulkImportAt is the last accepted bulk import, used only
+// while the throttle is on.
+export type Settings = {
+  id: string;
+  outage: boolean;
+  rateLimitEnabled: boolean;
+  lastBulkImportAt: string | null;
+};
+
 export type Approval = { associateId: string; period: string; approved: boolean };
 
 export const seedEmployees: Employee[] = [
-  { associateId: "A-1001", name: "Sarah Chen", department: "Implementation", status: "Active", payRate: 62.5 },
-  { associateId: "A-1002", name: "Marcus Webb", department: "Support", status: "Active", payRate: 58.0 },
-  { associateId: "A-1003", name: "Priya Nair", department: "Implementation", status: "Active", payRate: 55.0 },
-  { associateId: "A-1004", name: "Tom Alvarez", department: "Field Services", status: "Active", payRate: 60.0 },
-  { associateId: "A-1005", name: "Lena Fischer", department: "Implementation", status: "Active", payRate: 57.0 },
+  { associateId: "A-1001", name: "Sarah Chen", department: "Implementation", status: "Active", payRate: 62.5, workAssignmentId: "WA-1001", positionId: "PF-1001" },
+  { associateId: "A-1002", name: "Marcus Webb", department: "Support", status: "Active", payRate: 58.0, workAssignmentId: "WA-1002", positionId: "PF-1002" },
+  { associateId: "A-1003", name: "Priya Nair", department: "Implementation", status: "Active", payRate: 55.0, workAssignmentId: "WA-1003", positionId: "PF-1003" },
+  { associateId: "A-1004", name: "Tom Alvarez", department: "Field Services", status: "Active", payRate: 60.0, workAssignmentId: "WA-1004", positionId: "PF-1004" },
+  { associateId: "A-1005", name: "Lena Fischer", department: "Implementation", status: "Active", payRate: 57.0, workAssignmentId: "WA-1005", positionId: "PF-1005" },
 ];
 
 export const seedPaycodes: Paycode[] = [

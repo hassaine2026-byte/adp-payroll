@@ -4,6 +4,7 @@ import { readTable } from "@/lib/db";
 import { money } from "@/lib/hours";
 import { payTotals, type Batch, type Employee, type ImportRecord, type TimeEntry } from "@/lib/seed";
 import OutageToggle from "@/components/OutageToggle";
+import RateLimitToggle from "@/components/RateLimitToggle";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +28,7 @@ export default async function Dashboard() {
   }
   const recent = [...imports].sort((a, b) => b.receivedAt.localeCompare(a.receivedAt)).slice(0, 5);
   const outage = settings[0]?.outage === true;
+  const rateLimitEnabled = settings[0]?.rateLimitEnabled === true;
 
   return (
     <div className="space-y-6">
@@ -80,6 +82,14 @@ export default async function Dashboard() {
           Turn this on to make the import endpoint answer 500, as if ADP were down. Turn it off to let imports through again.
         </p>
         <OutageToggle initial={outage} />
+      </div>
+
+      <div className="rounded bg-white p-4 shadow-sm">
+        <h2 className="text-base font-semibold">Bulk import rate limit</h2>
+        <p className="mb-3 text-sm text-gray-600">
+          Turn this on to make the import endpoint answer 429 when a second bulk import arrives within 30 seconds of the previous one, as real ADP throttles bulk uploads. Off by default, so normal testing and middleware re-sends are never blocked.
+        </p>
+        <RateLimitToggle initial={rateLimitEnabled} />
       </div>
 
       <div className="rounded bg-white p-4 shadow-sm">
