@@ -1,4 +1,4 @@
-// Sign-in page. The bearer token is kept in this browser for in-app API calls.
+// Browser sessions use an HttpOnly cookie; the API bearer token is for tools.
 "use client";
 
 import { useState } from "react";
@@ -25,19 +25,21 @@ export default function LoginPage() {
 
     // A failed re-login must not leave a previous session looking current.
     window.localStorage.removeItem("adp_token");
+    window.localStorage.removeItem("adp_signed_in");
     setToken("");
     setShowToken(false);
-    notifyAuthChanged();
     setNotice(null);
     setIsSubmitting(true);
 
     try {
+      await fetch("/auth/logout", { method: "POST" });
+      notifyAuthChanged();
       const res = await fetch("/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         // This demo account has no intentional whitespace in either field;
         // trim copy/paste padding so it cannot cause a false sign-in failure.
-        body: JSON.stringify({ username: username.trim(), password: password.trim() }),
+        body: JSON.stringify({ username: username.trim(), password: password.trim(), client: "browser" }),
       });
       const data = await res.json().catch(() => ({}));
 
@@ -49,13 +51,13 @@ export default function LoginPage() {
         return;
       }
 
-      window.localStorage.setItem("adp_token", data.token);
+      window.localStorage.setItem("adp_signed_in", "1");
       notifyAuthChanged();
       setToken(data.token);
       setShowToken(false);
       setNotice({
         kind: "success",
-        text: `Signed in successfully. Your session is valid for ${data.expiresIn} seconds.`,
+        text: "Signed in. This browser will stay signed in until you sign out.",
       });
     } catch {
       setNotice({
@@ -158,7 +160,7 @@ export default function LoginPage() {
       {token && (
         <div className="mt-4 border-t pt-3">
           <div className="flex items-center justify-between gap-3">
-            <p className="text-sm font-semibold">Postman access token</p>
+            <p className="text-sm font-semibold">API bearer token (Postman / middleware)</p>
             <button
               type="button"
               onClick={() => setShowToken((visible) => !visible)}
@@ -184,7 +186,7 @@ export default function LoginPage() {
       )}
 
       <p className="mt-4 text-xs text-gray-500">
-        Use the bearer token only in trusted API tools. Signing in again clears any previous session first.
+        Your browser session is stored in a protected cookie until you sign out. The separate API bearer token expires after 3,600 seconds.
       </p>
     </div>
   );

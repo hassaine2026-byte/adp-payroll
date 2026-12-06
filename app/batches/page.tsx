@@ -1,5 +1,4 @@
-// Payroll Batches: list. Closed B-2026-24 is read-only; open B-2026-25
-// starts empty and fills up as imports arrive.
+// Payroll Batches: list batches created by the integration.
 import Link from "next/link";
 import { readTable } from "@/lib/db";
 import { money } from "@/lib/hours";
@@ -17,6 +16,11 @@ export default async function BatchesPage() {
     <div>
       <h1 className="text-2xl font-bold">Payroll Batches</h1>
       <div className="mt-4 space-y-3">
+        {batches.length === 0 && (
+          <p className="rounded bg-white p-4 text-sm text-gray-600 shadow-sm">
+            No payroll batches yet. A batch will appear here when the middleware sends approved Deltek hours for a pay period.
+          </p>
+        )}
         {batches.map((b) => {
           const lines = entries.filter((e) => e.batchId === b.id);
           let gross = 0;

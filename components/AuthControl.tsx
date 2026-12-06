@@ -4,42 +4,62 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
-function hasSession(): boolean {
-  const token = window.localStorage.getItem("adp_token");
-  if (!token) return false;
-
-  try {
-    const normalized = token.replace(/-/g, "+").replace(/_/g, "/");
-    const decoded = window.atob(normalized);
-    const expiresAt = Number(decoded.split(".")[1]);
-    if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
-      window.localStorage.removeItem("adp_token");
-      return false;
-    }
-    return true;
-  } catch {
-    window.localStorage.removeItem("adp_token");
-    return false;
-  }
-}
-
 export default function AuthControl() {
   const router = useRouter();
   const [signedIn, setSignedIn] = useState(false);
 
   useEffect(() => {
-    const refresh = () => setSignedIn(hasSession());
-    refresh();
-    window.addEventListener("storage", refresh);
-    window.addEventListener("adp-auth-change", refresh);
+    let active = true;
+    const refresh = async () => {
+      try {
+        const res = await fetch("/auth/session", { cache: "no-store" });
+        if (res.ok) {
+          if (active) setSignedIn(true);
+          window.localStorage.setItem("adp_signed_in", "1");
+          window.localStorage.removeItem("adp_token");
+          return;
+        }
+      } catch {
+        // A legacy token may still upgrade if the session check was offline.
+      }
+
+      const legacyToken = window.localStorage.getItem("adp_token");
+      if (legacyToken) {
+        try {
+          const migrated = await fetch("/auth/session", {
+            method: "POST",
+            headers: { Authorization: `Bearer ${legacyToken}` },
+          });
+          if (migrated.ok) {
+            window.localStorage.setItem("adp_signed_in", "1");
+            window.localStorage.removeItem("adp_token");
+            if (active) setSignedIn(true);
+            return;
+          }
+        } catch {
+          // Fall through and show signed out when no valid cookie is available.
+        }
+      }
+
+      window.localStorage.removeItem("adp_signed_in");
+      window.localStorage.removeItem("adp_token");
+      if (active) setSignedIn(false);
+    };
+    const onAuthChanged = () => { void refresh(); };
+    void refresh();
+    window.addEventListener("storage", onAuthChanged);
+    window.addEventListener("adp-auth-change", onAuthChanged);
     return () => {
-      window.removeEventListener("storage", refresh);
-      window.removeEventListener("adp-auth-change", refresh);
+      active = false;
+      window.removeEventListener("storage", onAuthChanged);
+      window.removeEventListener("adp-auth-change", onAuthChanged);
     };
   }, []);
 
-  function signOut() {
+  async function signOut() {
     window.localStorage.removeItem("adp_token");
+    window.localStorage.removeItem("adp_signed_in");
+    await fetch("/auth/logout", { method: "POST" }).catch(() => undefined);
     window.dispatchEvent(new Event("adp-auth-change"));
     setSignedIn(false);
     router.push("/login");

@@ -1,15 +1,11 @@
 // Data layer. All business code reads and writes through readTable / writeTable.
 // Two backends behind this one interface:
-//  - Blob backend when BLOB_READ_WRITE_TOKEN is set (used on Vercel).
-//  - In-memory store otherwise (module-level Map). The app keeps working
-//    without a Blob token, including on Vercel; the memory store lives for
-//    the life of this server instance and is seeded with the practice data
-//    from lib/seed.ts on first access, so the app always opens with the
-//    practice company, paycodes and batches.
+//  - Blob backend when a Blob token or Vercel's connected-store ID is set.
+//  - In-memory store otherwise (module-level Map), useful for local practice.
 // A Postgres backend can be added later by adding one more backend here;
 // route handlers never touch Blob, files, or SQL directly.
 
-const useBlob = !!process.env.BLOB_READ_WRITE_TOKEN;
+const useBlob = !!(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);
 const BLOB_PREFIX = "adp-payroll/tables";
 
 // ---- In-memory fallback (no Blob token) ----
@@ -47,14 +43,32 @@ export async function readTable<T extends Record<string, unknown> = Record<strin
   name: string
 ): Promise<T[]> {
   if (useBlob) {
-    const { list } = await import("@vercel/blob");
+    const { get, list } = await import("@vercel/blob");
     const key = `${BLOB_PREFIX}/${name}.json`;
     const { blobs } = await list({ prefix: key });
     const hit = blobs.find((b) => b.pathname === key);
-    if (!hit) return [];
-    const res = await fetch(hit.url);
-    if (!res.ok) return [];
-    return (await res.json()) as T[];
+    if (hit) {
+      const result = await get(key, { access: "private" });
+      if (result && result.statusCode !== 304) {
+        return (await new Response(result.stream).json()) as T[];
+      }
+    }
+
+    // First access seeds reference/master data while keeping payroll work
+    // tables empty. Persist it so serverless instances share one source.
+    const s = await import("./seed");
+    const defaults: Record<string, unknown[]> = {
+      employees: s.seedEmployees,
+      paycodes: s.seedPaycodes,
+      batches: s.seedBatches,
+      timeEntries: [],
+      imports: [],
+      approvals: [],
+      settings: [{ id: "main", outage: false }],
+    };
+    const rows = defaults[name] ?? [];
+    await writeTable(name, rows);
+    return deepCopy(rows) as T[];
   }
   await ensureMemorySeeded();
   return deepCopy(memoryTables.get(name) ?? []) as T[];
@@ -65,7 +79,7 @@ export async function writeTable(name: string, rows: unknown[]): Promise<void> {
   if (useBlob) {
     const { put } = await import("@vercel/blob");
     await put(`${BLOB_PREFIX}/${name}.json`, JSON.stringify(rows, null, 2), {
-      access: "public",
+      access: "private",
       addRandomSuffix: false,
     });
     return;

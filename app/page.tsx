@@ -4,7 +4,6 @@ import { readTable } from "@/lib/db";
 import { money } from "@/lib/hours";
 import { payTotals, type Batch, type Employee, type ImportRecord, type TimeEntry } from "@/lib/seed";
 import OutageToggle from "@/components/OutageToggle";
-import ResetButton from "@/components/ResetButton";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +32,6 @@ export default async function Dashboard() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">Dashboard</h1>
-        <ResetButton />
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
@@ -48,7 +46,7 @@ export default async function Dashboard() {
               <p className="mt-2 text-sm">{openEntries.length} lines · {openHours}h · ${money(openGross)} gross</p>
             </>
           ) : (
-            <p className="mt-1 text-sm text-gray-600">No open batch.</p>
+            <p className="mt-1 text-sm text-gray-600">No payroll batch yet. One is created when approved Deltek hours arrive.</p>
           )}
         </div>
         <div className="rounded bg-white p-4 shadow-sm">
@@ -78,7 +76,7 @@ export default async function Dashboard() {
       <div className="rounded bg-white p-4 shadow-sm">
         <h2 className="mb-3 text-base font-semibold">Recent imports</h2>
         {recent.length === 0 ? (
-          <p className="text-sm text-gray-600">No imports yet. The open batch starts empty; lines arrive through POST /payroll/v1/time-entries.</p>
+          <p className="text-sm text-gray-600">No imports yet. The middleware creates a pay-period batch and sends approved Deltek hours to POST /payroll/v1/time-entries.</p>
         ) : (
           <table className="w-full text-sm">
             <thead>
@@ -107,15 +105,19 @@ export default async function Dashboard() {
 
       <div className="rounded bg-white p-4 shadow-sm">
         <h2 className="mb-2 text-base font-semibold">All batches</h2>
-        <ul className="space-y-1 text-sm">
-          {batches.map((b) => (
-            <li key={b.id}>
-              <Link href={`/batches/${b.id}`} className="text-adp-red hover:underline">{b.id}</Link>
-              {" — "}{b.payPeriodStart} to {b.payPeriodEnd} · {b.status}
-              {b.status === "closed" && b.gross !== undefined && ` · gross $${money(b.gross)}`}
-            </li>
-          ))}
-        </ul>
+        {batches.length === 0 ? (
+          <p className="text-sm text-gray-600">No batches. The integration creates one when it delivers the first approved timesheet for a pay period.</p>
+        ) : (
+          <ul className="space-y-1 text-sm">
+            {batches.map((b) => (
+              <li key={b.id}>
+                <Link href={`/batches/${b.id}`} className="text-adp-red hover:underline">{b.id}</Link>
+                {" — "}{b.payPeriodStart} to {b.payPeriodEnd} · {b.status}
+                {b.status === "closed" && b.gross !== undefined && ` · gross $${money(b.gross)}`}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </div>
   );

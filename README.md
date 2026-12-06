@@ -6,9 +6,10 @@ them, and posts them into payroll batches. It is one of three apps in the
 integration (Deltek Timekeeping, ADP Payroll, Integration Middleware), each
 deployed as its own Vercel project.
 
-This app proves API integration skills: designing the integration, bearer token
-auth, paycode mapping, error handling with 400/500 status codes, and testing
-with Postman.
+This app is the receiving payroll system in an integration practice project.
+The middleware authenticates, reads approved Deltek time, maps its paycodes to
+ADP paycodes, and posts the resulting hours here. The browser session persists
+until sign-out; API bearer tokens remain short-lived for Postman and services.
 
 ## What it does
 
@@ -20,9 +21,9 @@ with Postman.
   the timecard and hours recompute from them. REG / OT / PTO totals are shown
   separately and gross pay is computed (OT at 1.5x, PTO at the normal rate).
   Approve / Unapprove buttons.
-- **Payroll Batches** — closed batch B-2026-24 (Nov 16–29, read-only, gross
-  $14,619.00) and open batch B-2026-25 (Nov 30–Dec 13, starts empty). Open a
-  batch to see every line and its totals.
+- **Payroll Batches** — starts empty. The middleware creates a batch for the
+  pay period as approved Deltek hours arrive. Open a batch to see each imported
+  line and its totals.
 - **Import Log** — every delivery: when it arrived, lines, accepted, rejected,
   and the exact error for each rejected line.
 - **Admin Paycodes** — REG, OT, VAC, SICK, HOL, TRVL with names.
@@ -40,28 +41,33 @@ npm install
 npm run dev        # http://localhost:3000
 ```
 
-Local development uses JSON files under `data/tables/` (gitignored). No Blob
-token is needed locally.
+Without Blob environment variables, local development uses an in-memory
+practice store. To keep local edits between server restarts, connect a Vercel
+Blob store in the local environment.
 
 ### Seed / reset
 
-The app ships with sample data: 5 employees (A-1001 Sarah Chen, A-1002 Marcus
-Webb, A-1003 Priya Nair, A-1004 Tom Alvarez, A-1005 Lena Fischer), 6 paycodes,
-closed batch B-2026-24 and open batch B-2026-25. Seeding is idempotent.
-
-- `POST /api/seed` restores all tables to the sample data (no auth).
-- The **Reset to sample data** button on the Dashboard does the same thing.
+The app starts with 5 reference employees (A-1001 Sarah Chen, A-1002 Marcus
+Webb, A-1003 Priya Nair, A-1004 Tom Alvarez, A-1005 Lena Fischer) and 6
+reference paycodes. Batches, timecards, import logs, and approvals start empty.
+The first valid delivery for a pay period creates its payroll batch.
 
 ## API
 
-Base URL: `http://localhost:3000` locally. All routes except login need
-`Authorization: Bearer <token>` (401 otherwise). Sign in first:
+Base URL: `http://localhost:3000` locally. Browser API calls use an HttpOnly
+session cookie created at login. API clients use `Authorization: Bearer <token>`.
+Sign in first:
 
 ```
 POST /auth/login
 { "username": "payroll", "password": "adp123" }
 → { "token": "...", "expiresIn": 3600 }
 ```
+
+For a browser session, send `client: "browser"` in the login body. The
+response sets a persistent, HttpOnly session cookie that is cleared by
+`POST /auth/logout`. The JSON bearer token still expires after one hour and is
+intended for Postman or a service integration, not browser session management.
 
 | Method | Route | Description |
 | ------ | ----- | ----------- |
@@ -79,7 +85,6 @@ POST /auth/login
 | GET | `/api/batches/:id` | One batch with every line and totals (404 when unknown). |
 | POST | `/payroll/v1/time-entries` | **Main import endpoint** (see below). Also mounted at `/api/payroll/v1/time-entries`. |
 | GET | `/api/imports` | Import log, newest first. |
-| POST | `/api/seed` | Restore sample data (no auth). |
 | GET/POST | `/api/settings` | Settings, including the outage switch (`{ "outage": true }`). |
 
 ### Import endpoint — `POST /payroll/v1/time-entries`
@@ -124,19 +129,22 @@ returns 409 per line and never double-adds hours.
 `writeTable(name, rows)`. All business code goes through it. Two backends sit
 behind it:
 
-1. **Vercel Blob** when `BLOB_READ_WRITE_TOKEN` is set — one JSON file per
-   table at `adp-payroll/tables/<name>.json`.
-2. **Local JSON files** under `data/tables/` when the token is not set.
+1. **Vercel Blob** when `BLOB_READ_WRITE_TOKEN` or `BLOB_STORE_ID` is set — one
+   private JSON file per table at `adp-payroll/tables/<name>.json`.
+2. **In-memory practice store** when no Blob credentials are configured.
 
-On Vercel (`VERCEL=1`) the Blob token is **required**; the app fails loudly at
-startup if it is missing and never silently falls back to local files. A
-Postgres backend can be added later behind the same interface.
+Vercel's connected Blob store can authenticate with a rotating OIDC token, so
+a static `BLOB_READ_WRITE_TOKEN` is not required when `BLOB_STORE_ID` and the
+deployment's OIDC identity are available. Payroll tables are private and read
+through the Blob SDK. A Postgres backend can be added later behind the same
+interface.
 
 Environment variables:
 
 | Variable | Required | Notes |
 | -------- | -------- | ----- |
-| `BLOB_READ_WRITE_TOKEN` | On Vercel only | From the connected Blob store. |
+| `BLOB_READ_WRITE_TOKEN` | Optional | Blob read/write token; Vercel OIDC is also supported. |
+| `BLOB_STORE_ID` | On Vercel | ID of the connected Blob store. |
 | `ADP_SESSION_SECRET` | No | HMAC secret for bearer tokens (defaults to a sample value). |
 
 ## Deploy
@@ -144,7 +152,7 @@ Environment variables:
 Deployment is a two-step process because the Vercel project must exist first:
 
 1. Create the empty project `adp-payroll` in the Vercel dashboard under Hass
-   Team, and connect the Blob store so `BLOB_READ_WRITE_TOKEN` is set.
+   Team, and connect the private Blob store so `BLOB_STORE_ID` is available.
 2. From this folder, run:
 
 ```bash
@@ -163,11 +171,11 @@ under team `team_O5zTuRW8Nh16kZius23M6qhR`.
 ```
 app/                  Pages (Dashboard, Employees, Timecards, Batches, Import Log, Paycodes, Sign in)
 app/api/              API routes (auth, employees, paycodes, timecards, batches,
-                      payroll/v1/time-entries, imports, seed, settings)
-components/           Client components (timecard grid, outage switch, add employee, reset)
+                      payroll/v1/time-entries, imports, settings)
+components/           Client components (timecard grid, outage switch, add employee)
 lib/db.ts             Data layer (Blob / local JSON behind readTable / writeTable)
-lib/seed.ts           Sample data, seedAll(), and gross-pay math
-lib/auth.ts           Bearer token signing and checking
+lib/seed.ts           Reference employees/paycodes and gross-pay math
+lib/auth.ts           API bearer tokens and persistent browser sessions
 lib/hours.ts          Hours rule and time parsing
 deploy.sh             Deploy script (run after the Vercel project exists)
 ```
