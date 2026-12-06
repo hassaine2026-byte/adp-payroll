@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 
 export default function AuthControl() {
   const router = useRouter();
-  const [signedIn, setSignedIn] = useState(false);
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -63,6 +63,10 @@ export default function AuthControl() {
     window.dispatchEvent(new Event("adp-auth-change"));
     setSignedIn(false);
     router.push("/login");
+  }
+
+  if (signedIn === null) {
+    return <span className="ml-auto text-sm text-white/75" aria-live="polite">Checking session…</span>;
   }
 
   if (!signedIn) {

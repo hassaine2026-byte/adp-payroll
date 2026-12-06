@@ -4,6 +4,9 @@
 import crypto from "node:crypto";
 
 const SECRET = process.env.ADP_SESSION_SECRET || "adp-sample-secret-change-me";
+if (process.env.VERCEL && !process.env.ADP_SESSION_SECRET) {
+  throw new Error("ADP_SESSION_SECRET must be configured for Vercel deployments.");
+}
 const ONE_HOUR_MS = 60 * 60 * 1000;
 export const SESSION_COOKIE = "adp_session";
 const TEN_YEARS_SECONDS = 10 * 365 * 24 * 60 * 60;

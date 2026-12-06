@@ -41,9 +41,9 @@ npm install
 npm run dev        # http://localhost:3000
 ```
 
-Without Blob environment variables, local development uses an in-memory
-practice store. To keep local edits between server restarts, connect a Vercel
-Blob store in the local environment.
+Local development uses an in-memory practice store by default, even when the
+repository is linked to Vercel. To use a Blob store locally, set an explicit
+`BLOB_READ_WRITE_TOKEN` for a non-production store.
 
 ### Seed / reset
 
@@ -129,9 +129,10 @@ returns 409 per line and never double-adds hours.
 `writeTable(name, rows)`. All business code goes through it. Two backends sit
 behind it:
 
-1. **Vercel Blob** when `BLOB_READ_WRITE_TOKEN` or `BLOB_STORE_ID` is set — one
-   private JSON file per table at `adp-payroll/tables/<name>.json`.
-2. **In-memory practice store** when no Blob credentials are configured.
+1. **Vercel Blob** in Vercel deployments (connected-store OIDC) or with an
+   explicit `BLOB_READ_WRITE_TOKEN` — one private JSON file per table at
+   `adp-payroll/tables/<name>.json`.
+2. **In-memory practice store** for local development by default.
 
 Vercel's connected Blob store can authenticate with a rotating OIDC token, so
 a static `BLOB_READ_WRITE_TOKEN` is not required when `BLOB_STORE_ID` and the
@@ -145,7 +146,7 @@ Environment variables:
 | -------- | -------- | ----- |
 | `BLOB_READ_WRITE_TOKEN` | Optional | Blob read/write token; Vercel OIDC is also supported. |
 | `BLOB_STORE_ID` | On Vercel | ID of the connected Blob store. |
-| `ADP_SESSION_SECRET` | No | HMAC secret for bearer tokens (defaults to a sample value). |
+| `ADP_SESSION_SECRET` | On Vercel | Secret HMAC key for browser sessions and bearer tokens. Local practice has a development fallback. |
 
 ## Deploy
 
@@ -173,7 +174,7 @@ app/                  Pages (Dashboard, Employees, Timecards, Batches, Import Lo
 app/api/              API routes (auth, employees, paycodes, timecards, batches,
                       payroll/v1/time-entries, imports, settings)
 components/           Client components (timecard grid, outage switch, add employee)
-lib/db.ts             Data layer (Blob / local JSON behind readTable / writeTable)
+lib/db.ts             Data layer (private Blob / in-memory store behind readTable / writeTable)
 lib/seed.ts           Reference employees/paycodes and gross-pay math
 lib/auth.ts           API bearer tokens and persistent browser sessions
 lib/hours.ts          Hours rule and time parsing

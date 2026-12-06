@@ -1,11 +1,12 @@
 // Data layer. All business code reads and writes through readTable / writeTable.
 // Two backends behind this one interface:
-//  - Blob backend when a Blob token or Vercel's connected-store ID is set.
+//  - Blob backend on Vercel (OIDC + connected store), or with an explicit
+//    local read/write token.
 //  - In-memory store otherwise (module-level Map), useful for local practice.
 // A Postgres backend can be added later by adding one more backend here;
 // route handlers never touch Blob, files, or SQL directly.
 
-const useBlob = !!(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);
+const useBlob = process.env.VERCEL === "1" || !!process.env.BLOB_READ_WRITE_TOKEN;
 const BLOB_PREFIX = "adp-payroll/tables";
 
 // ---- In-memory fallback (no Blob token) ----

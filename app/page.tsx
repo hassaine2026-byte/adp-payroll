@@ -34,6 +34,15 @@ export default async function Dashboard() {
         <h1 className="text-2xl font-bold">Dashboard</h1>
       </div>
 
+      <section className="rounded bg-white p-4 shadow-sm" aria-labelledby="flow-heading">
+        <h2 id="flow-heading" className="text-base font-semibold">Deltek → Middleware → ADP</h2>
+        <ol className="mt-2 grid gap-3 text-sm text-gray-600 md:grid-cols-3">
+          <li><span className="font-semibold text-gray-800">1. Deltek</span> — supervisors approve employee timesheets.</li>
+          <li><span className="font-semibold text-gray-800">2. Middleware</span> — reads approved time and maps employee IDs and paycodes.</li>
+          <li><span className="font-semibold text-gray-800">3. ADP</span> — receives <code>POST /payroll/v1/time-entries</code>, creates the pay-period batch, validates lines, and logs results.</li>
+        </ol>
+      </section>
+
       <div className="grid gap-4 md:grid-cols-3">
         <div className="rounded bg-white p-4 shadow-sm">
           <h2 className="text-sm font-semibold text-gray-500">Open batch</h2>
