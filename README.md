@@ -227,3 +227,31 @@ edits with HTTP 409. Existing lines remain visible. For practice, create a batch
 for a period with `POST /api/batches`, close it, then send an import for that
 period to see the closed-batch response. The storage layer uses whole-table
 writes, so batch closure and imports must be run sequentially in this demo.
+
+### Adding another line for an employee
+
+Use `POST /payroll/v1/time-entries` with a unique `sourceRef` for each new
+line. The same employee, date, or paycode can appear on multiple distinct lines.
+A reused sourceRef receives HTTP 409: `duplicate` means identical content,
+`source_ref_in_use` means different content. To correct a line use the PUT
+endpoint described below; to add hours use a new sourceRef. A closed batch
+also returns 409 with an explanatory error.
+
+### Partial correction (PATCH)
+
+`PATCH /payroll/v1/time-entries/:sourceRef` updates only specified fields.
+First GET the line; send the complete returned `entry` as `expected` and its
+pay period as `batch`, along with the fields to change. Example:
+
+```json
+{
+  "batch": { "payPeriodStart": "2026-11-30", "payPeriodEnd": "2026-12-13" },
+  "expected": { "sourceRef": "L13", "associateId": "A-1002", "workDate": "2026-11-30", "startTime": "09:00", "endTime": "11:30", "mealHours": 0.5, "paycode": "OT", "hours": 2, "batchId": "B-2026-11-30" },
+  "changes": { "paycode": "TRVL" }
+}
+```
+
+PATCH uses the same validation, conflict checks, audit history and closed-batch
+restriction as PUT. It returns 200 on change, 409 for identical content or a
+stale prior value, and 400 for invalid changes. Source references and batch IDs
+cannot be changed with PATCH.

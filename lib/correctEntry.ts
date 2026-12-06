@@ -21,13 +21,25 @@ export async function getEntry(req: Request, sourceRef: string) {
   return Response.json({ entry, batch }, { headers: { "Cache-Control": "no-store" } });
 }
 
-export async function correctEntry(req: Request, sourceRef: string) {
+export async function correctEntry(req: Request, sourceRef: string, partial = false) {
   if (!requireAuth(req)) return unauthorized();
   if ((await readTable("settings"))[0]?.outage === true) {
     return Response.json({ error: "ADP service unavailable." }, { status: 500 });
   }
   const body = await req.json().catch(() => null);
-  const raw = body?.entry;
+  let raw = body?.entry;
+  if (partial) {
+    const changes = body?.changes;
+    const allowed = ["associateId", "workDate", "startTime", "endTime", "mealHours", "paycode", "hours"];
+    if (!changes || typeof changes !== "object" || Array.isArray(changes) ||
+        !Object.keys(changes).length || Object.keys(changes).some((key) => !allowed.includes(key))) {
+      return Response.json({ error: "changes must contain one or more editable entry fields." }, { status: 400 });
+    }
+    if (!body?.expected || typeof body.expected !== "object" || Array.isArray(body.expected)) {
+      return Response.json({ error: "expected previous entry is required." }, { status: 400 });
+    }
+    raw = { ...body.expected, ...changes };
+  }
   if (!raw || !body?.expected || !body?.batch || raw.sourceRef !== sourceRef) {
     return Response.json({ error: "entry (with matching sourceRef), expected previous entry, and batch are required." }, { status: 400 });
   }

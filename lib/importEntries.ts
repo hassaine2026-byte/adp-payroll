@@ -14,6 +14,7 @@
 import { readTable, writeTable } from "@/lib/db";
 import { requireAuth, unauthorized } from "@/lib/auth";
 import { parseTime } from "@/lib/hours";
+import { sameEntry } from "@/lib/correctEntry";
 import {
   findBatchByPeriod,
   type Batch,
@@ -71,7 +72,7 @@ export async function importTimeEntries(req: Request) {
   const employees = (await readTable("employees")) as Employee[];
   const paycodes = (await readTable("paycodes")) as Paycode[];
   const stored = (await readTable("timeEntries")) as TimeEntry[];
-  const knownRefs = new Set(stored.map((e) => e.sourceRef));
+  const knownRefs = new Map(stored.map((e) => [e.sourceRef, e]));
   const seenThisRequest = new Set<string>();
 
   const results: ImportResult[] = [];
@@ -80,16 +81,28 @@ export async function importTimeEntries(req: Request) {
   for (const raw of body.entries) {
     const sourceRef = raw?.sourceRef ?? "(missing sourceRef)";
 
-    // Duplicate protection: sourceRef is unique. A second delivery of the
-    // same line is treated as already done and adds no hours.
-    if (raw?.sourceRef && (knownRefs.has(raw.sourceRef) || seenThisRequest.has(raw.sourceRef))) {
-      results.push({ sourceRef, status: 409, error: `Duplicate sourceRef: ${raw.sourceRef} was already imported.` });
+    // A source reference identifies a line, not an employee. Reusing it for
+    // another paycode is ambiguous: POST never replaces a saved line.
+    if (raw?.sourceRef && seenThisRequest.has(raw.sourceRef)) {
+      results.push({ sourceRef, status: 409, code: "duplicate_in_request", error: `Source reference ${sourceRef} appears more than once in this request. Give each separate line its own sourceRef.` });
+      continue;
+    }
+    if (typeof raw?.sourceRef === "string" && knownRefs.has(raw.sourceRef)) {
+      const existing = knownRefs.get(raw.sourceRef)!;
+      const identical = sameEntry(existing, {
+        sourceRef: raw.sourceRef, associateId: raw.associateId, workDate: raw.workDate,
+        startTime: raw.startTime ?? null, endTime: raw.endTime ?? null,
+        mealHours: raw.mealHours ?? 0.5, paycode: raw.paycode, hours: raw.hours, batchId: batch.id,
+      });
+      results.push(identical
+        ? { sourceRef, status: 409, code: "duplicate", error: `Line ${sourceRef} is already imported with the same content. No hours were added.` }
+        : { sourceRef, status: 409, code: "source_ref_in_use", error: `Source reference ${sourceRef} already identifies a different line. For an additional line, use a new sourceRef; to correct the existing line, use PUT /payroll/v1/time-entries/${encodeURIComponent(sourceRef)}.` });
       continue;
     }
 
     // Per-line validation, in a fixed order so the error is exact.
     const fail = (message: string) => results.push({ sourceRef, status: 400, error: message });
-    if (!raw?.sourceRef) { fail("sourceRef is required."); continue; }
+    if (typeof raw?.sourceRef !== "string" || !raw.sourceRef.trim()) { fail("sourceRef is required."); continue; }
     if (!raw.associateId) { fail("associateId is required."); continue; }
     if (!employees.some((e) => e.associateId === raw.associateId)) {
       fail(`Unknown associate ID: ${raw.associateId}.`); continue;

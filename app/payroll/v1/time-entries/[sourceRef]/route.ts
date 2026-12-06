@@ -6,3 +6,7 @@ export async function GET(req: Request, { params }: Context) {
 export async function PUT(req: Request, { params }: Context) {
   return correctEntry(req, (await params).sourceRef);
 }
+
+export async function PATCH(req: Request, { params }: Context) {
+  return correctEntry(req, (await params).sourceRef, true);
+}

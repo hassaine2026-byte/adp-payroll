@@ -33,7 +33,7 @@ export type TimeEntry = {
   corrections?: { correctedAt: string; before: Record<string, unknown>; after: Record<string, unknown> }[];
 };
 
-export type ImportResult = { sourceRef: string; status: number; error?: string };
+export type ImportResult = { sourceRef: string; status: number; code?: string; error?: string };
 
 export type ImportRecord = {
   operation?: "correction";
